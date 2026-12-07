@@ -1,0 +1,102 @@
+openapi: 3.1.0
+
+info:
+  title: GetEmailContentAPI
+  version: 1.0.0
+  description: API enables retrieving a parsed email as a JSON object.
+  contact:
+    name: Stefan Mocken
+    email: stefan.mocken@congstar.net
+
+servers:
+  - url: https://cokus-congo-vpn.nicotuadev.de
+
+paths:
+  /coarch-api/api/rest/email/{uuid}:
+    get:
+      summary: Get parsed email as JSON object
+      description: |
+        Returns the parsed email identified by the given UUID.
+
+        The UUID identifies the email message which is parsed and returned as JSON.
+
+        The mandatory header is `Authorization`.
+      operationId: getParsedEmail
+      security:
+        - tokenAuth: []
+      parameters:
+        - in: path
+          name: uuid
+          required: true
+          description: UUID of the email
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Fetch the content of sent email as JSON. 
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParsedEmail"
+        "400":
+          description: Required field missing or wrong format
+        "500":
+          description: An internal server error occurred
+
+components:
+  securitySchemes:
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Authorization header using Token, Bearer or Basic authentication.
+  schemas:
+    ParsedEmail:
+      type: object
+      required:
+        - data
+      properties:
+        subject:
+          type: string
+          description: >-
+            Subject of the email. Absent if the email has no subject header.
+        sent_date:
+          type: number
+          description: >-
+            Date and time when the email was sent, as epoch millis.
+            Absent if the email has no Date header.
+        content:
+          type: array
+          description: >-
+            Parsed content parts of the email. Text parts appear as-is;
+            multipart containers are flattened, so this list contains
+            only leaf parts (text and attachments), never nested
+            multipart wrappers.
+          items:
+            $ref: "#/components/schemas/EmailContent"
+    EmailContent:
+      type: object
+      required:
+        - content-type
+        - content
+      properties:
+        content-type:
+          type: string
+          description: MIME content type of this part, as sent by the mail server.
+          examples:
+            - text/plain
+            - text/html
+            - application/pdf
+            - image/png
+        content:
+          type: string
+          description: >-
+            Content of this part. For parts with a `text/*` content-type,
+            this is the plain decoded text. For all other content types
+            (e.g. attachments such as PDF, images, or other documents),
+            this is the Base64-encoded binary content.
+        filename:
+          type: string
+          description: >-
+            Original filename of the attachment. Only present for
+            non-text parts (attachments); absent for text parts.
